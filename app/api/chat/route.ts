@@ -7,6 +7,7 @@ import {
 } from "ai";
 import { google } from "@ai-sdk/google";
 import fs from "fs/promises";
+import { withoutToolCalls } from "./chat-history";
 import {
   clientItinerarySchema,
   getOrCreateItinerary,
@@ -67,7 +68,10 @@ export async function POST(req: Request) {
   const result = streamText({
     instructions,
     model: google("gemini-3.5-flash-lite"),
-    messages: await convertToModelMessages(messages, { tools }),
+    // Earlier tool calls are left out: the instructions hold the current trip
+    messages: await convertToModelMessages(withoutToolCalls(messages), {
+      tools,
+    }),
     tools,
     stopWhen: isStepCount(MAX_STEPS),
     onError: ({ error }) => console.error("[chat] streamText error:", error),

@@ -103,26 +103,33 @@ describe("createToolSet", () => {
       expect(getItems()).toHaveLength(0);
     });
 
-    it("does nothing when id does not exist", async () => {
+    it("fails when the id does not exist, and removes nothing", async () => {
       const tools = createToolSet(SESSION_ID);
       await tools.addItineraryItem.execute(
         { id: "1", city: "Paris", name: "Eiffel Tower" },
         executionOptions("call-1"),
       );
 
-      await tools.removeItineraryItem.execute(
-        { id: "non-existent" },
-        executionOptions("call-2"),
-      );
+      await expect(
+        tools.removeItineraryItem.execute(
+          { id: "non-existent" },
+          executionOptions("call-2"),
+        ),
+      ).rejects.toThrow('no activity with the id "non-existent"');
 
       expect(getItems()).toHaveLength(1);
     });
 
     it("returns the args object", async () => {
       const tools = createToolSet(SESSION_ID);
+      await tools.addItineraryItem.execute(
+        { id: "1", city: "Paris", name: "Eiffel Tower" },
+        executionOptions("call-1"),
+      );
+
       const result = await tools.removeItineraryItem.execute(
         { id: "1" },
-        executionOptions("call-1"),
+        executionOptions("call-2"),
       );
 
       expect(result).toEqual({ id: "1" });
@@ -166,17 +173,19 @@ describe("createToolSet", () => {
       });
     });
 
-    it("does nothing when id does not exist", async () => {
+    it("fails when the id does not exist, and changes nothing", async () => {
       const tools = createToolSet(SESSION_ID);
       await tools.addItineraryItem.execute(
         { id: "1", city: "Paris", name: "Eiffel Tower" },
         executionOptions("call-1"),
       );
 
-      await tools.updateItineraryItem.execute(
-        { id: "non-existent", city: "Paris", name: "Ghost" },
-        executionOptions("call-2"),
-      );
+      await expect(
+        tools.updateItineraryItem.execute(
+          { id: "non-existent", city: "Paris", name: "Ghost" },
+          executionOptions("call-2"),
+        ),
+      ).rejects.toThrow('no activity with the id "non-existent"');
 
       expect(getItems()).toHaveLength(1);
       expect(getItems()[0].name).toBe("Eiffel Tower");

@@ -72,10 +72,7 @@ export function createToolSet(sessionId: string) {
 
   function removeItineraryItem(args: { id: string }) {
     const itineraryPlan = getOrCreateItinerary(sessionId);
-    const index = itineraryPlan.findIndex((item) => item.id === args.id);
-    if (index !== -1) {
-      itineraryPlan.splice(index, 1);
-    }
+    itineraryPlan.splice(indexOf(itineraryPlan, args.id), 1);
     return args;
   }
 
@@ -83,10 +80,21 @@ export function createToolSet(sessionId: string) {
     args: Partial<TravelItineraryItem> & { id: string },
   ) {
     const itineraryPlan = getOrCreateItinerary(sessionId);
-    const index = itineraryPlan.findIndex((item) => item.id === args.id);
-    if (index !== -1) {
-      itineraryPlan[index] = { ...itineraryPlan[index], ...args };
-    }
+    const index = indexOf(itineraryPlan, args.id);
+    itineraryPlan[index] = { ...itineraryPlan[index], ...args };
     return args;
   }
+}
+
+// An id that isn't in the trip is an error, not a silent success. The model
+// gets the message back and can retry with the right id, instead of telling
+// the user that a change was made when nothing changed.
+function indexOf(itineraryPlan: TravelItineraryItem[], id: string): number {
+  const index = itineraryPlan.findIndex((item) => item.id === id);
+  if (index === -1) {
+    throw new Error(
+      `There is no activity with the id "${id}" in the current itinerary. Use an id from the Current Itinerary State, or tell the user that this activity is not in the trip.`,
+    );
+  }
+  return index;
 }
