@@ -56,6 +56,15 @@ describe("signUpFormSchema", () => {
     }
   });
 
+  it("doesn't count the spaces around the name", () => {
+    const accepts = (name: string) =>
+      signUpFormSchema.safeParse({ ...validInput, name }).success;
+
+    expect(accepts("   ")).toBe(false);
+    expect(accepts("  AB  ")).toBe(false);
+    expect(accepts(` ${"A".repeat(50)} `)).toBe(true);
+  });
+
   // ── email ───────────────────────────────────────────────────────────────────
 
   it("rejects invalid email", () => {

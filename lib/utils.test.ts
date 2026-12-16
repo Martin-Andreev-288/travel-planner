@@ -26,31 +26,33 @@ describe("formatError", () => {
 
   // ── Prisma P2002 branch ───────────────────────────────────────────────────
 
-  it("formats a Prisma P2002 error with a target field", () => {
-    const error = {
-      name: "PrismaClientKnownRequestError",
-      code: "P2002",
-      meta: { target: ["email"] },
-    };
-    expect(formatError(error)).toBe("Email already exists");
+  // What Prisma throws with the pg adapter when a value must be unique
+  const uniqueError = (constraint?: { fields: string[] }) => ({
+    name: "PrismaClientKnownRequestError",
+    code: "P2002",
+    meta: {
+      modelName: "User",
+      driverAdapterError: {
+        name: "DriverAdapterError",
+        cause: { kind: "UniqueConstraintViolation", constraint },
+      },
+    },
   });
 
-  it("capitalizes the first letter of the target field", () => {
-    const error = {
-      name: "PrismaClientKnownRequestError",
-      code: "P2002",
-      meta: { target: ["username"] },
-    };
-    expect(formatError(error)).toBe("Username already exists");
+  it("names the field of a Prisma P2002 error", () => {
+    expect(formatError(uniqueError({ fields: ["email"] }))).toBe(
+      "Email already exists",
+    );
   });
 
-  it('falls back to "Field" when meta.target is missing', () => {
-    const error = {
-      name: "PrismaClientKnownRequestError",
-      code: "P2002",
-      meta: {},
-    };
-    expect(formatError(error)).toBe("Field already exists");
+  it("capitalizes the first letter of the field", () => {
+    expect(formatError(uniqueError({ fields: ["username"] }))).toBe(
+      "Username already exists",
+    );
+  });
+
+  it('falls back to "Field" when the database doesn\'t name the field', () => {
+    expect(formatError(uniqueError())).toBe("Field already exists");
   });
 
   it('falls back to "Field" when meta is undefined', () => {

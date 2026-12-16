@@ -95,7 +95,7 @@ describe("signUpUser", () => {
     );
   });
 
-  it("doesn't sign anyone in when the email is already taken", async () => {
+  it("says that the email is already taken and signs no one in", async () => {
     // What Prisma really throws with the pg adapter
     prisma.user.create.mockRejectedValueOnce(
       Object.assign(new Error("Unique constraint failed"), {
@@ -117,7 +117,10 @@ describe("signUpUser", () => {
 
     const result = await signUpUser(initialState, formData(newUser));
 
-    expect(result.success).toBe(false);
+    expect(result).toEqual({
+      success: false,
+      message: "Email already exists",
+    });
     expect(signIn).not.toHaveBeenCalled();
   });
 });
