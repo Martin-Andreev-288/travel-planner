@@ -158,6 +158,78 @@ describe("POST /api/chat", () => {
     expect(modelMessages().map(({ role }) => role)).toEqual(["user", "user"]);
   });
 
+  it("lists the trip for the model by day and time, unplanned activities last", async () => {
+    const activity = (name: string, date?: string, startTime?: string) => ({
+      id: name,
+      name,
+      city: "Rome",
+      date,
+      startTime,
+    });
+    await POST(
+      chatRequest({
+        itinerary: [
+          activity("Someday"),
+          activity("Day 2 free time", "2027-05-02"),
+          activity("Day 2 evening", "2027-05-02", "19:00"),
+          activity("Whenever"),
+          activity("Day 2 morning", "2027-05-02", "09:00"),
+          activity("Day 2 shopping", "2027-05-02"),
+          activity("Day 1 evening", "2027-05-01", "20:00"),
+        ],
+      }),
+    );
+
+    const listed = [...instructions().matchAll(/"name": "(.+)"/g)].map(
+      ([, name]) => name,
+    );
+    expect(listed).toEqual([
+      "Day 1 evening",
+      "Day 2 morning",
+      "Day 2 evening",
+      "Day 2 free time",
+      "Day 2 shopping",
+      "Someday",
+      "Whenever",
+    ]);
+  });
+
+  // The model's stream breaks off with the given error
+  const failWith = (error: unknown) =>
+    streamText.mockReturnValueOnce({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "error", error } as never);
+          controller.close();
+        },
+      }),
+    });
+
+  it("tells the browser why the model failed", async () => {
+    failWith(new Error("Quota exceeded"));
+    const res = await POST(chatRequest({}));
+    expect(await res.text()).toContain('"errorText":"Quota exceeded"');
+  });
+
+  it("gives a general message when the failure has no explanation", async () => {
+    failWith({ code: 429 });
+    const res = await POST(chatRequest({}));
+    expect(await res.text()).toContain('"errorText":"Something went wrong."');
+  });
+
+  it("logs the model's errors on the server", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await POST(chatRequest({}));
+
+    const [{ onError }] = streamText.mock.calls[0] as unknown as [
+      { onError: (event: { error: unknown }) => void },
+    ];
+    const error = new Error("Quota exceeded");
+    onError({ error });
+    expect(logged).toHaveBeenCalledWith("[chat] streamText error:", error);
+    logged.mockRestore();
+  });
+
   it("rejects a malformed itinerary without calling the model", async () => {
     const res = await POST(chatRequest({ itinerary: [{ name: "No id" }] }));
 

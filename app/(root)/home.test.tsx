@@ -218,6 +218,27 @@ describe("Home — which trip it shows when it opens", () => {
     expect(panel()).toEqual(["Eiffel Tower", "Seine River Cruise"]);
     expect(storedTrip()).toEqual(stockholm);
   });
+
+  it("starts empty when the stored guest trip is damaged", async () => {
+    localStorage.setItem(STORAGE_KEY, '[{"id": "s1", "name": "Explore');
+    await renderHome();
+    expect(screen.getByLabelText("Start planning")).toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("runs a plain list of tool calls from the address (used in development)", async () => {
+    const toolCalls = [
+      ...paris.map((args) => ({ toolName: "addItineraryItem", args })),
+      { toolName: "removeItineraryItem", args: { id: "p1" } },
+    ];
+    window.history.replaceState(
+      null,
+      "",
+      `/#${encodeURIComponent(JSON.stringify(toolCalls))}`,
+    );
+    await renderHome();
+    expect(panel()).toEqual(["Seine River Cruise"]);
+  });
 });
 
 describe("Home — map pins", () => {
